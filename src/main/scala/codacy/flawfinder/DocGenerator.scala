@@ -84,6 +84,41 @@ object DocGenerator {
 
     patternsFile.write(patterns)
     descriptionsFile.write(descriptions)
+    rules.foreach { rule =>
+      File(descriptionsRoot, s"${rule.patternId}.md").write(getMarkdown(rule))
+    }
+  }
+
+  private val cweRegex = """CWE-(\d+)""".r
+
+  private def getMarkdown(rule: Ruleset): String = {
+    val level = getLevel(rule.level) match {
+      case Result.Level.Err  => "Error"
+      case Result.Level.Warn => "Warning"
+      case _                 => "Info"
+    }
+    val subcategory = getSubCategory(rule).fold("")(sub => s"\n**Subcategory:** $sub")
+    val cwe = cweRegex
+      .findFirstMatchIn(rule.description)
+      .fold("") { m =>
+        s"\n**CWE:** [CWE-${m.group(1)}](https://cwe.mitre.org/data/definitions/${m.group(1)}.html)"
+      }
+    val enabled = if (DefaultPatterns.list.contains(rule.patternId)) "Yes" else "No"
+
+    s"""# ${rule.patternId}
+       |
+       |**Level:** $level
+       |**Category:** Security$subcategory$cwe
+       |**Enabled by default:** $enabled
+       |
+       |## Description
+       |
+       |${rule.description}
+       |
+       |## Affected Items
+       |
+       |- `${rule.patternId}`
+       |""".stripMargin
   }
 
   private def getLevel(level: String) = level match {
